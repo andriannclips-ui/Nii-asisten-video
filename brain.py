@@ -48,7 +48,8 @@ def generate_storyboard(
     aspect_ratio: Literal["9:16", "16:9"],
     api_key: str | None = None,
 ) -> Storyboard:
-    client = genai.Client(api_key=api_key or os.environ.get("GEMINI_API_KEY"))
+    key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
+    client = genai.Client(api_key=key)
 
     prompt = (
         f"Mode: {mode}\n"
@@ -58,7 +59,7 @@ def generate_storyboard(
     )
 
     response = client.models.generate_content(
-        model="gemini-3.8-flash",
+        model="gemini-2.5-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTIONS[mode],
