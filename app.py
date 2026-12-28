@@ -3,7 +3,6 @@ import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 import streamlit as st
-from google import genai
 
 from brain import generate_storyboard, make_gemini_client
 from media_engine import (
@@ -57,6 +56,9 @@ with st.sidebar:
     )
     is_free_mode = "Gratis" in tier_mode
 
+    gemini_input = st.text_input("Gemini API Key (opsional jika sudah di Secrets)", type="password")
+    active_gemini_key, gemini_source = resolve_key(gemini_input, ("GEMINI_API_KEY", "GOOGLE_API_KEY"))
+
     st.caption(f"Sumber: **{gemini_source}** | Key: `{mask_key(active_gemini_key)}`")
     if active_gemini_key and not active_gemini_key.startswith(("AIza", "AQ.")):
         st.warning("⚠️ Key tidak diawali `AIza` (AI Studio) maupun `AQ.` (Vertex AI).")
@@ -67,12 +69,10 @@ with st.sidebar:
         else:
             try:
                 test_client = make_gemini_client(active_gemini_key)
-                res = test_client.models.generate_content(model="gemini-2.5-flash", contents="Balas dengan satu kata: Oke")
-                st.success(f"✅ Terhubung! Balasan Gemini: {res.text.strip()}")
-            except Exception as e:
-                st.error(f"❌ Ditolak Google: {e}")
-                test_client = genai.Client(api_key=active_gemini_key)
-                res = test_client.models.generate_content(model="gemini-2.5-flash", contents="Balas dengan satu kata: Oke")
+                res = test_client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents="Balas dengan satu kata: Oke",
+                )
                 st.success(f"✅ Terhubung! Balasan Gemini: {res.text.strip()}")
             except Exception as e:
                 st.error(f"❌ Ditolak Google: {e}")
