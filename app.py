@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 import streamlit as st
+from google import genai
 
 from brain import generate_storyboard
 from media_engine import (
@@ -17,17 +18,33 @@ from video_editor import build_final_video
 load_dotenv()
 st.set_page_config(page_title="Asisten AI Pembuat Video", layout="wide")
 
-def resolve_key(input_val: str, key_name: str) -> str:
-    if input_val and input_val.strip():
-        return input_val.strip()
-    if os.environ.get(key_name):
-        return os.environ[key_name].strip()
+def clean_api_key(raw: str) -> str:
+    val = (raw or "").strip()
+    if "=" in val and val.upper().startswith(("GEMINI_API_KEY", "GOOGLE_API_KEY", "FAL_KEY")):
+        val = val.split("=", 1)[1].strip()
+    return val.strip('"').strip("'").strip()
+
+def resolve_key(input_val: str, key_names: tuple[str, ...]) -> tuple[str, str]:
+    cleaned_in = clean_api_key(input_val)
+    if cleaned_in:
+        return cleaned_in, "Sidebar"
     try:
-        if key_name in st.secrets:
-            return str(st.secrets[key_name]).strip()
+        for k in key_names:
+            if k in st.secrets and str(st.secrets[k]).strip():
+                return clean_api_key(str(st.secrets[k])), f"Secrets ({k})"
     except Exception:
         pass
-    return ""
+    for k in key_names:
+        if os.environ.get(k):
+            return clean_api_key(os.environ[k]), f"Env ({k})"
+    return "", "Kosong"
+
+def mask_key(key: str) -> str:
+    if not key:
+        return "(kosong)"
+    if len(key) <= 10:
+        return f"{key[:2]}*** (panjang {len(key)})"
+    return f"{key[:6]}***{key[-4:]} (panjang {len(key)})"
 
 st.title("🎬 Asisten AI Pembuat Video")
 st.caption("Mendukung Mode Gratis (Tanpa Saldo fal.ai) & Mode Pro")
@@ -41,6 +58,27 @@ with st.sidebar:
     is_free_mode = "Gratis" in tier_mode
 
     gemini_input = st.text_input("Gemini API Key (opsional jika sudah di Secrets)", type="password")
+    active_gemini_key, gemini_source = resolve_key(gemini_input, ("GEMINI_API_KEY", "GOOGLE_API_KEY"))
+
+    # Indikator diagnostik aman
+    st.caption(f"Sumber: **{gemini_source}** | Key: `{mask_key(active_gemini_key)}`")
+    if active_gemini_key:
+        if not active_gemini_key.startswith("AIza"):
+            st.warning("⚠️ Key tidak diawali `AIza`. Pastikan ini Gemini API Key dari aistudio.google.com.")
+        elif len(active_gemini_key) < 35 or "..." in active_gemini_key:
+            st.warning("⚠️ Panjang key tidak wajar atau masih berisi teks contoh.")
+
+    if st.button("🔍 Tes Koneksi Gemini"):
+        if not active_gemini_key:
+            st.error("Key masih kosong!")
+        else:
+            try:
+                test_client = genai.Client(api_key=active_gemini_key)
+                res = test_client.models.generate_content(model="gemini-2.5-flash", contents="Balas dengan satu kata: Oke")
+                st.success(f"✅ Terhubung! Balasan Gemini: {res.text.strip()}")
+            except Exception as e:
+                st.error(f"❌ Ditolak Google: {e}")
+
     fal_input = ""
     video_model = "bytedance/seedance-2.0/image-to-video"
     if not is_free_mode:
@@ -84,8 +122,7 @@ with st.sidebar:
 
     mix_original_audio = False if is_free_mode else st.checkbox("Campur dengan efek suara bawaan video", value=True)
 
-active_gemini_key = resolve_key(gemini_input, "GEMINI_API_KEY")
-active_fal_key = resolve_key(fal_input, "FAL_KEY")
+active_fal_key, _ = resolve_key(fal_input, ("FAL_KEY",))
 
 for key in ["storyboard", "ref_url", "local_uploads", "keyframes", "voiceovers", "final_video"]:
     if key not in st.session_state:
@@ -143,7 +180,6 @@ if st.button("1️⃣ Buat Naskah & Storyboard", type="primary"):
                 st.session_state.voiceovers = {}
                 st.session_state.final_video = None
 
-                # Di Mode Gratis, jika user sudah mengunggah foto, otomatis pasang ke tiap adegan
                 if is_free_mode and saved_paths:
                     for i in range(len(sb.scenes)):
                         st.session_state.keyframes[i] = saved_paths[i % len(saved_paths)]
