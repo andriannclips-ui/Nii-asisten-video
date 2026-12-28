@@ -1,0 +1,6 @@
+streamlit
+google-genai
+fal-client
+pydantic
+requests
+python-dotenv
