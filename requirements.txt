@@ -4,3 +4,4 @@ fal-client
 pydantic
 requests
 python-dotenv
+edge-tts
