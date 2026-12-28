@@ -42,6 +42,12 @@ Buat alur cerita utuh terdiri dari 4 adegan (awal, konflik, klimaks, penutup).
 PENTING: Definisikan karakter utama secara sangat spesifik di 'main_subject_description', lalu ulangi ciri khas karakter tersebut di setiap 'visual_prompt' agar karakter tetap konsisten di semua adegan."""
 }
 
+def make_gemini_client(api_key: str) -> genai.Client:
+    key = api_key.strip()
+    if key.startswith("AQ."):
+        return genai.Client(vertexai=True, api_key=key)
+    return genai.Client(api_key=key)
+
 def generate_storyboard(
     user_idea: str,
     mode: Literal["tiktok", "iklan_produk", "animasi_cerita"],
@@ -49,7 +55,7 @@ def generate_storyboard(
     api_key: str | None = None,
 ) -> Storyboard:
     key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
-    client = genai.Client(api_key=key)
+    client = make_gemini_client(key)
 
     prompt = (
         f"Mode: {mode}\n"
