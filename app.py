@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 import streamlit as st
 from google import genai
 
-from brain import generate_storyboard
+from brain import generate_storyboard, make_gemini_client
 from media_engine import (
     upload_local_file,
     generate_free_image,
